@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Kasir Modern Full App</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: #f6f8fc;
+      margin: 0;
+      padding: 20px;
+      color: #1f2937;
+      min-height: 100vh;
+    }
+    h2,h3,h4 { margin-bottom:10px; }
+    .card { background:#fff; border-radius:14px; padding:22px; margin-bottom:24px; box-shadow:0 4px 12px rgba(0,0,0,0.04); }
+    input, select, button {
+      padding:12px; margin:8px 0; font-size:15px;
+      border:1px solid #cbd5e1; border-radius:10px; width:100%; max-width:320px; background:white;
+    }
+    button { cursor:pointer; background:#3b82f6; color:#fff; font-weight:600; border:none; transition:background .2s; }
+    button:hover { background:#2563eb; }
+    .btn-red { background:#ef4444; } .btn-green { background:#10b981; } .btn-gray { background:#64748b; }
+    .btn-red:hover { background:#dc2626; } .btn-green:hover { background:#059669; } .btn-gray:hover { background:#475569; }
+    .container { display:none; max-width:960px; margin:0 auto; }
+    table { width:100%; border-collapse:collapse; margin-top:10px; font-size:14px; }
+    th,td { text-align:left; padding:10px; border-bottom:1px solid #e2e8f0; }
+    th { background:#e0f2fe; color:#0c4a6e; }
+    tr:nth-child(even) { background:#f9fafb; }
+    .nota ul { list-style:none; padding-left:18px; } .nota li { margin-bottom:4px; }
+    .kembalian-box { font-weight:bold; margin-top:12px; color:#1d4ed8; }
+    #loginBox { max-width:360px; margin:60px auto; background:#fff; padding:30px 24px; border-radius:14px; box-shadow:0 6px 16px rgba(0,0,0,0.08); }
+    #loginBox h2 { text-align:center; color:#1e40af; margin-bottom:20px; }
+    .error { color:red; font-size:14px; text-align:center; margin-top:5px; }
+    /* dark mode */
+    body.dark { background:#1f2937; color:#e5e7eb; }
+    body.dark input, body.dark select, body.dark button, body.dark .card, body.dark table {
+      background:#374151; color:#f1f5f9; border-color:#4b5563;
+    }
+    body.dark th { background:#475569; color:#f8fafc; }
+    body.dark tr:nth-child(even) { background:#2d3748; }
+    body.dark .btn-red { background:#dc2626; }
+    body.dark .btn-green { background:#059669; }
+    body.dark .btn-gray { background:#4b5563; }
+    body.dark .kembalian-box { color:#60a5fa; }
+  </style>
+</head>
+<body>
+
+<div id="loginBox">
+  <h2>Login Kasir</h2>
+  <input type="text" id="username" placeholder="Nama Pengguna">
+  <select id="role"><option value="">-- Pilih Role --</option><option value="admin">Admin</option><option value="kasir">Kasir</option></select>
+  <input type="password" id="password" placeholder="Kata Sandi">
+  <button onclick="login()">Masuk</button>
+  <div class="error" id="loginError"></div>
+</div>
+
+<header id="headerApp" style="display:none;">
+  <div style="max-width:960px; margin:0 auto; display:flex; justify-content:space-between; align-items:center; padding:12px 0;">
+    <h2>🛒 Kasir Modern</h2>
+    <div>
+      <button onclick="toggleDarkMode()" class="btn-gray">🌙</button>
+      <button onclick="logout()" class="btn-red">Keluar</button>
+    </div>
+  </div>
+  <hr style="border:none; height:1px; background:#cbd5e1;">
+</header>
+
+<div class="container" id="appKasir">
+  <!-- Transaksi & Pencarian -->
+  <div class="card">
+    <h3>Transaksi & Cari Barang</h3>
+    <input type="text" id="cariBarang" placeholder="Cari Barang..." oninput="filterBarang()">
+    <select id="filterKategori" onchange="filterBarang()"><option value="">Semua Kategori</option></select>
+    <select id="daftarBarang"></select>
+    <input type="number" id="jumlahBarang" placeholder="Jumlah" value="1" min="1">
+    <button onclick="tambahKeNota()">Tambah ke Nota</button>
+    <button onclick="resetTransaksi()" class="btn-red">Reset</button>
+    <button onclick="simpanNota()" class="btn-green">Simpan Nota</button>
+    <div class="nota">
+      <h4>Nota Belanja</h4><ul id="listNota"></ul>
+      <strong>Total: Rp <span id="totalBelanja">0</span></strong>
+      <input type="number" id="uangBayar" placeholder="Uang Bayar">
+      <button onclick="hitungKembalian()">Hitung Kembalian</button>
+      <div class="kembalian-box" id="hasilKembalian"></div>
+    </div>
+  </div>
+
+  <!-- Admin: Tambah/Edit Barang & Stok -->
+  <div class="card" id="adminInput" style="display:none;">
+    <h3>Tambah / Edit Barang</h3>
+    <input type="text" id="namaBarang" placeholder="Nama Barang">
+    <input type="text" id="kategoriBarang" placeholder="Kategori (opsional)">
+    <input type="number" id="hargaBarang" placeholder="Harga (Rp)">
+    <input type="number" id="stokBarang" placeholder="Stok">
+    <button onclick="saveBarang()">Simpan Barang</button>
+  </div>
+
+  <div class="card" id="adminDataBarang" style="display:none;">
+    <h3>Daftar Barang</h3>
+    <table id="tabelBarang">
+      <thead><tr><th>No</th><th>Nama</th><th>Kategori</th><th>Harga</th><th>Stok</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <button onclick="hapusSemuaBarang()" class="btn-red">Hapus Semua Barang</button>
+  </div>
+
+  <div class="card" id="adminRiwayat" style="display:none;">
+    <h3>Riwayat Transaksi</h3>
+    <button onclick="tampilkanRiwayat()">Lihat Riwayat</button>
+    <button onclick="clearRiwayat()" class="btn-red">Hapus Riwayat</button>
+    <table id="tabelRiwayat">
+      <thead><tr><th>Waktu</th><th>Isi</th><th>Total</th></tr></thead><tbody></tbody>
+    </table>
+  </div>
+
+  <div class="card" id="adminLaporan" style="display:none;">
+    <h3>Laporan Harian</h3>
+    <button onclick="tampilkanLaporan()">Lihat Laporan</button>
+    <table id="tabelLaporan">
+      <thead><tr><th>Tanggal</th><th>Transaksi</th><th>Total</th></tr></thead><tbody></tbody>
+    </table>
+  </div>
+
+  <!-- Backup/Restore Data -->
+  <div class="card">
+    <h3>Backup & Restore</h3>
+    <button class="btn-gray" onclick="exportBackup()">💾 Backup Data</button>
+    <button class="btn-green" onclick="document.getElementById('importFile').click()">📂 Import Data</button>
+    <input type="file" id="importFile" accept=".json" style="display:none" onchange="importBackup(event)">
+  </div>
+</div>
+
+<script>
+const roleAccounts = [{user:'admin',pass:'admin123',role:'admin'},{user:'kasir',pass:'kasir123',role:'kasir'}];
+let barang = JSON.parse(localStorage.getItem('dataBarang')||'[]');
+let nota = []; 
+
+function login(){
+  const u=document.getElementById('username').value.trim(),p=document.getElementById('password').value.trim(),r=document.getElementById('role').value;
+  const err=document.getElementById('loginError');
+  const akun=roleAccounts.find(a=>a.user===u&&a.pass===p&&a.role===r);
+  if(!u||!p||!r) err.textContent='Semua kolom wajib diisi!';
+  else if(!akun) err.textContent='Username/password/role salah!';
+  else{
+    localStorage.setItem('loginRole',r);
+    document.getElementById('loginBox').style.display='none';
+    document.getElementById('appKasir').style.display='block';
+    document.getElementById('headerApp').style.display='block';
+    if(r==='admin'){
+      document.getElementById('adminInput').style.display='block';
+      document.getElementById('adminDataBarang').style.display='block';
+      document.getElementById('adminRiwayat').style.display='block';
+      document.getElementById('adminLaporan').style.display='block';
+    }
+    muatBarang();
+  }
+}
+
+function logout(){localStorage.removeItem('loginRole');location.reload();}
+
+function toggleDarkMode(){
+  document.body.classList.toggle('dark');
+  localStorage.setItem('darkMode', document.body.classList.contains('dark')?'yes':'no');
+}
+
+function muatBarang(){
+  const sel=document.getElementById('daftarBarang'),tbl=document.querySelector('#tabelBarang tbody'),cat=document.getElementById('filterKategori');
+  sel.innerHTML=''; tbl.innerHTML=''; cat.innerHTML='<option value="">Semua Kategori</option>';
+  const kategoriSet=new Set();
+  barang.forEach((b,i)=>{
+    kategoriSet.add(b.kategori);
+    sel.innerHTML+=`<option value="${i}">[${b.kategori}] ${b.nama} - Rp ${b.harga}</option>`;
+    if(document.getElementById('tabelBarang')) tbl.innerHTML+=`<tr><td>${i+1}</td><td>${b.nama}</td><td>${b.kategori}</td><td>Rp ${b.harga}</td><td>${b.stok}</td></tr>`;
+  });
+  kategoriSet.forEach(k=>cat.innerHTML+=`<option value="${k}">${k}</option>`);
+  filterBarang();
+}
+
+function filterBarang(){
+  const kw = document.getElementById('cariBarang').value.toLowerCase(), cat=document.getElementById('filterKategori').value, sel=document.getElementById('daftarBarang');
+  sel.innerHTML='';
+  barang.forEach((b,i)=>{
+    if((b.nama.toLowerCase().includes(kw)) && (!cat||b.kategori===cat)){
+      sel.innerHTML+=`<option value="${i}">[${b.kategori}] ${b.nama} - Rp ${b.harga}</option>`;
+    }
+  });
+}
+
+function saveBarang(){
+  const n=document.getElementById('namaBarang').value.trim(), k=document.getElementById('kategoriBarang').value.trim()||'-',
+    h=parseInt(document.getElementById('hargaBarang').value), s=parseInt(document.getElementById('stokBarang').value);
+  if(n&&h>=0&&s>=0){
+    barang.push({nama:n,kategori:k,harga:h,stok:s});
+    localStorage.setItem('dataBarang',JSON.stringify(barang));
+    muatBarang();
+  }
+}
+
+function hapusSemuaBarang(){barang=[]; localStorage.setItem('dataBarang','[]'); muatBarang();}
+
+function tambahKeNota(){
+  const idx=parseInt(document.getElementById('daftarBarang').value);
+  const j=parseInt(document.getElementById('jumlahBarang').value);
+  const b=barang[idx];
+  if(b&&j>0&&b.stok>=j){
+    nota.push({nama:b.nama,harga:b.harga,jumlah:j});
+    barang[idx].stok-=j;
+    localStorage.setItem('dataBarang',JSON.stringify(barang));
+    muatBarang();
+    tampilkanNota();
+  }
+}
+
+function tampilkanNota(){
+  const list=document.getElementById('listNota'), totEl=document.getElementById('totalBelanja');
+  list.innerHTML=''; let tot=0;
+  nota.forEach(i=>{ const sub=i.harga*i.jumlah; tot+=sub; list.innerHTML+=`<li>${i.nama} x${i.jumlah} = Rp ${sub}</li>`; });
+  totEl.textContent=tot;
+}
+
+function resetTransaksi(){nota=[]; tampilkanNota(); document.getElementById('hasilKembalian').textContent='';}
+
+function hitungKembalian(){
+  const tot=parseInt(document.getElementById('totalBelanja').textContent), bayar=parseInt(document.getElementById('uangBayar').value), res=document.getElementById('hasilKembalian');
+  if(bayar>=tot) res.textContent=`Kembalian: Rp ${bayar-tot}`; else res.textContent='Uang bayar kurang!';
+}
+
+function simpanNota(){
+  const tot=parseInt(document.getElementById('totalBelanja').textContent);
+  if(nota.length&&tot>0){
+    let hist=JSON.parse(localStorage.getItem('riwayatTransaksi')||'[]');
+    hist.push({waktu:new Date().toLocaleString(),isi:[...nota],total:tot});
+    localStorage.setItem('riwayatTransaksi',JSON.stringify(hist));
+    resetTransaksi(); alert('Transaksi disimpan!');
+  }
+}
+
+function tampilkanRiwayat(){
+  const hist=JSON.parse(localStorage.getItem('riwayatTransaksi')||'[]'), tb=document.querySelector('#tabelRiwayat tbody');
+  tb.innerHTML=''; hist.forEach(r=>{ const isi=r.isi.map(i=>`${i.nama} x${i.jumlah}`).join(', '); tb.innerHTML+=`<tr><td>${r.waktu}</td><td>${isi}</td><td>Rp ${r.total}</td></tr>`; });
+}
+
+function clearRiwayat(){localStorage.removeItem('riwayatTransaksi'); tampilkanRiwayat();}
+
+function tampilkanLaporan(){
+  const hist=JSON.parse(localStorage.getItem('riwayatTransaksi')||'[]');
+  const lap={};
+  hist.forEach(r=>{ const d=r.waktu.split(' ')[0]; lap[d]=lap[d]||{j:0,t:0}; lap[d].j++; lap[d].t+=r.total; });
+  const tb=document.querySelector('#tabelLaporan tbody'); tb.innerHTML='';
+  for(const d in lap){ tb.innerHTML+=`<tr><td>${d}</td><td>${lap[d].j} transaksi</td><td>Rp ${lap[d].t.toLocaleString('id-ID')}</td></tr>`; }
+}
+
+function exportBackup(){
+  const data={barang, riwayat: JSON.parse(localStorage.getItem('riwayatTransaksi')||'[]')};
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob); const a=document.createElement('a');
+  a.href=url; a.download='backup_kasir.json'; a.click(); URL.revokeObjectURL(url);
+}
+
+function importBackup(e){
+  const f=e.target.files[0]; if(!f) return;
+  const r=new FileReader();
+  r.onload=ev=>{
+    try{
+      const d=JSON.parse(ev.target.result);
+      if(Array.isArray(d.barang)&&Array.isArray(d.riwayat)){
+        localStorage.setItem('dataBarang',JSON.stringify(d.barang));
+        localStorage.setItem('riwayatTransaksi',JSON.stringify(d.riwayat));
+        barang=d.barang; muatBarang(); alert('Data pulih dengan sukses!');
+      } else alert('File backup tidak valid!');
+    }catch{alert('Gagal membaca backup file!');}
+  };
+  r.readAsText(f);
+}
+
+window.onload=()=>{
+  const r=localStorage.getItem('loginRole'); if(r){ document.getElementById('loginBox').style.display='none'; document.getElementById('appKasir').style.display='block'; document.getElementById('headerApp').style.display='block'; if(r==='admin'){ ['adminInput','adminDataBarang','adminRiwayat','adminLaporan'].forEach(id=>document.getElementById(id).style.display='block'); } muatBarang(); tampilkanRiwayat(); }
+  if(localStorage.getItem('darkMode')==='yes') document.body.classList.add('dark');
+};
+</script>
+
+</body>
+</html>
